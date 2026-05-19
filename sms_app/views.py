@@ -91,10 +91,13 @@ class TelegramWebhookView(APIView):
 
     def call_external_sms_api(self, phone, message):
         """Haqiqiy devsms.uz API-siga so'rov yuborish (Faqat Render/VPS-da ishlaydi)"""
+        # Raqamdan '+' belgisini olib tashlash
+        clean_phone = str(phone).replace('+', '').strip()
+        
         url = "https://devsms.uz/api/send_sms.php"
         token = settings.SMS_SERVICE_TOKEN
         headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-        payload = {"phone": phone, "message": message}
+        payload = {"phone": clean_phone, "message": message}
         try:
             res = requests.post(url, json=payload, headers=headers, timeout=10)
             return res.status_code, res.json()
