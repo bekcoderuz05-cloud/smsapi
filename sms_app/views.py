@@ -45,33 +45,58 @@ class SendSMSView(APIView):
 
 class TelegramWebhookView(APIView):
     def post(self, request):
-        # Telegram sends updates as JSON
         update = request.data
         
         if "message" in update:
             chat_id = update["message"]["chat"]["id"]
             text = update["message"].get("text", "")
 
-            # Assume format: "phone message" e.g. "998901234567 Hello"
-            parts = text.split(" ", 1)
-            if len(parts) == 2:
-                phone, sms_text = parts
-                status_code, sms_response = send_sms_logic(phone, sms_text)
+            phone = None
+            sms_text = None
+
+            # 1. Try to parse as JSON (for PythonAnywhere bridge)
+            try:
+                import json
+                data = json.loads(text)
+                phone = data.get("phone")
+                sms_text = data.get("message")
+            except:
+                # 2. Fallback to manual format: "phone message"
+                parts = text.split(" ", 1)
+                if len(parts) == 2:
+                    phone, sms_text = parts
+
+            if phone and sms_text:
+                # Use the existing SMS logic (which now points to the bridge or direct API)
+                # For Render, you might want this to call the REAL SMS API directly
+                # Let's use a helper that calls the external API
+                status_code, sms_response = self.call_external_sms_api(phone, sms_text)
                 
                 if status_code == 200:
-                    reply = f"SMS muvaffaqiyatli yuborildi: {phone}"
+                    reply = f"✅ SMS yuborildi: {phone}"
                 else:
-                    reply = f"SMS yuborishda xatolik: {sms_response.get('error', 'Noma\'lum xato')}"
+                    reply = f"❌ Xatolik: {sms_response.get('error', 'Noma\'lum')}"
             else:
-                reply = "Iltimos, formatni saqlang: '998901234567 xabar_matni'"
+                reply = "⚠️ Format xato. JSON yoki 'phone message' ishlating."
 
-            # Send reply back to Telegram (Optional - requires BOT_TOKEN)
+            # Reply to Telegram
             bot_token = getattr(settings, 'TELEGRAM_BOT_TOKEN', None)
             if bot_token:
-                tel_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
-                requests.post(tel_url, json={
+                requests.post(f"https://api.telegram.org/bot{bot_token}/sendMessage", json={
                     "chat_id": chat_id,
                     "text": reply
                 })
 
         return Response({"status": "ok"}, status=status.HTTP_200_OK)
+
+    def call_external_sms_api(self, phone, message):
+        """Haqiqiy devsms.uz API-siga so'rov yuborish (Faqat Render/VPS-da ishlaydi)"""
+        url = "https://devsms.uz/api/send_sms.php"
+        token = settings.SMS_SERVICE_TOKEN
+        headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        payload = {"phone": phone, "message": message}
+        try:
+            res = requests.post(url, json=payload, headers=headers, timeout=10)
+            return res.status_code, res.json()
+        except Exception as e:
+            return 500, {"error": str(e)}
