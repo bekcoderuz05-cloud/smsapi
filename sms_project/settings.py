@@ -107,5 +107,33 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 # Telegram Bot Token (get it from @BotFather)
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "your_bot_token_here")
 
-# SMS Service Token
+# The Chat ID where SMS requests will be sent (Bridge Chat)
+TELEGRAM_SMS_CHAT_ID = os.environ.get("TELEGRAM_SMS_CHAT_ID", "your_chat_id_here")
+
+# Timeout for Telegram API requests
+TELEGRAM_REQUEST_TIMEOUT = 10
+
+# SMS Service Token (Legacy/Direct)
 SMS_SERVICE_TOKEN = os.environ.get("SMS_SERVICE_TOKEN", "935b36f61ce16a1941edd0ea6eea2b97531679a1f99600413d906bcbf6ac4c08")
+
+# Logging Configuration
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'verbose',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'INFO',
+    },
+}

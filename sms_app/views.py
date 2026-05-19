@@ -3,27 +3,21 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from django.conf import settings
+from .services import TelegramSMSService
 
 def send_sms_logic(phone, message):
-    # External SMS service details
-    url = "https://devsms.uz/api/send_sms.php"
-    token = settings.SMS_SERVICE_TOKEN
+    """
+    Wrapper logic for sending SMS. 
+    Now uses the Telegram bridge to bypass restrictions.
+    """
+    service = TelegramSMSService()
+    success, result = service.send_sms_request(phone, message)
     
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/json"
-    }
-    
-    payload = {
-        "phone": phone,
-        "message": message
-    }
-
-    try:
-        response = requests.post(url, json=payload, headers=headers)
-        return response.status_code, response.json()
-    except Exception as e:
-        return 500, {"error": str(e)}
+    if success:
+        return 200, result
+    else:
+        # Return 500 or appropriate status if the bridge fails
+        return 500, {"error": result}
 
 class SendSMSView(APIView):
     def post(self, request):
@@ -39,10 +33,13 @@ class SendSMSView(APIView):
         status_code, response_data = send_sms_logic(phone, message)
         
         if status_code == 200:
-            return Response(response_data, status=status.HTTP_200_OK)
+            return Response(
+                {"status": "queued_via_telegram", "details": response_data}, 
+                status=status.HTTP_200_OK
+            )
         else:
             return Response(
-                {"error": "Failed to send SMS", "details": response_data},
+                {"error": "Failed to queue SMS via Telegram bridge", "details": response_data},
                 status=status_code
             )
 
